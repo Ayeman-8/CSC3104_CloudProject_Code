@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: intergenconnect
+  labels:
+    app: auth-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      containers:
+        - name: auth-service
+          image: intergenconnect/auth-service:local
+          ports:
+            - containerPort: 4001
+          env:
+            - name: PORT
+              value: "4001"
+          envFrom:
+            - secretRef:
+                name: intergenconnect-env
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: intergenconnect
+spec:
+  type: ClusterIP
+  ports:
+    - port: 4001
+      targetPort: 4001
+      protocol: TCP
+      name: http
+  selector:
+    app: auth-service
