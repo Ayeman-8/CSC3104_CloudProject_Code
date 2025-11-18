@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin-service
+  namespace: intergenconnect
+  labels:
+    app: admin-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: admin-service
+  template:
+    metadata:
+      labels:
+        app: admin-service
+    spec:
+      containers:
+        - name: admin-service
+          image: intergenconnect/admin-service:local
+          ports:
+            - containerPort: 4007
+          env:
+            - name: PORT
+              value: "4007"
+          envFrom:
+            - secretRef:
+                name: intergenconnect-env
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin-service
+  namespace: intergenconnect
+spec:
+  type: ClusterIP
+  ports:
+    - port: 4007
+      targetPort: 4007
+      protocol: TCP
+      name: http
+  selector:
+    app: admin-service

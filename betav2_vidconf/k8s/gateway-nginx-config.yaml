@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-nginx-config
+  namespace: intergenconnect
+data:
+  nginx.conf: |
+    worker_processes auto;
+
+    events { worker_connections 1024; }
+
+    http {
+      include       /etc/nginx/mime.types;
+      default_type  application/octet-stream;
+
+      map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+      server {
+        listen 80;
+
+        # FRONTEND
+        location / {
+          proxy_pass http://frontend;
+          proxy_set_header Host $host;
+          proxy_set_header Authorization $http_authorization;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        # ---- AUTH (support both URI styles) ----
+        location ^~ /api/auth/ {
+          proxy_pass http://auth-service:4001;
+          proxy_set_header Host $host;
+          proxy_set_header Authorization $http_authorization;
+        }
+        location ^~ /auth/ {
+          proxy_pass http://auth-service:4001;
+          proxy_set_header Host $host;
+          proxy_set_header Authorization $http_authorization;
+        }
+
+        # ---- Other APIs ----
+        location ^~ /api/profile     { proxy_pass http://profile-service:4002;      proxy_set_header Host $host; proxy_set_header Authorization $http_authorization; }
+        location ^~ /api/matches     { proxy_pass http://matching-service:4003;     proxy_set_header Host $host; proxy_set_header Authorization $http_authorization; }
+        location ^~ /api/sessions    { proxy_pass http://session-service:4004;      proxy_set_header Host $host; proxy_set_header Authorization $http_authorization; }
+        location ^~ /api/notifications{ proxy_pass http://notifications-service:4006; proxy_set_header Host $host; proxy_set_header Authorization $http_authorization; }
+        location ^~ /api/admin       { proxy_pass http://admin-service:4007;        proxy_set_header Host $host; proxy_set_header Authorization $http_authorization; }
+        location ^~ /api/availability{ proxy_pass http://availability-service:4008;  proxy_set_header Host $host; proxy_set_header Authorization $http_authorization; }
+        location ^~ /api/game        { proxy_pass http://game-service:3009;         proxy_set_header Host $host; proxy_set_header Authorization $http_authorization; }
+
+        # ICE passthrough convenience
+        location = /api/config/ice   { proxy_pass http://session-service:4004/api/config/ice; proxy_set_header Host $host; proxy_set_header Authorization $http_authorization; }
+
+        # ---- WebSockets ----
+        location /ws/signaling {
+          proxy_pass http://signaling-service:4005;
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+          proxy_set_header Host $host;
+          proxy_set_header Authorization $http_authorization;
+          proxy_read_timeout 600s;
+        }
+        location /ws/matching {
+          proxy_pass http://matching-service:4003;
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+          proxy_set_header Host $host;
+          proxy_set_header Authorization $http_authorization;
+          proxy_read_timeout 600s;
+        }
+        location /ws/game/ {
+          rewrite ^/ws/game/(.*) /$1 break;
+          proxy_pass http://game-service:3009;
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+          proxy_set_header Host $host;
+          proxy_set_header Authorization $http_authorization;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_read_timeout 600s;
+          proxy_send_timeout 600s;
+        }
+      }
+    }

@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: signaling-service
+  namespace: intergenconnect
+  labels:
+    app: signaling-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: signaling-service
+  template:
+    metadata:
+      labels:
+        app: signaling-service
+    spec:
+      containers:
+        - name: signaling-service
+          image: intergenconnect/signaling-service:local
+          ports:
+            - containerPort: 4005
+          env:
+            - name: PORT
+              value: "4005"
+          envFrom:
+            - secretRef:
+                name: intergenconnect-env
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: signaling-service
+  namespace: intergenconnect
+spec:
+  type: ClusterIP
+  ports:
+    - port: 4005
+      targetPort: 4005
+      protocol: TCP
+      name: http
+  selector:
+    app: signaling-service

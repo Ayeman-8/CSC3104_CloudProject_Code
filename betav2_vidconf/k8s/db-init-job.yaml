@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-init
+  namespace: intergenconnect
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: db-init
+          image: postgres:15
+          envFrom:
+            - secretRef:
+                name: intergenconnect-env
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              echo "Waiting for Postgres on postgres:5432 as $DB_USER ..."
+              until pg_isready -h postgres -p 5432 -U "$DB_USER"; do
+                sleep 2
+              done
+              echo "Postgres is ready. Applying /init/init.sql to database '$DB_NAME'..."
+              PGPASSWORD="$DB_PASSWORD" psql \
+                -h postgres \
+                -p 5432 \
+                -U "$DB_USER" \
+                -d "$DB_NAME" \
+                -f /init/init.sql
+              echo "DB init complete."
+          volumeMounts:
+            - name: db-init-sql
+              mountPath: /init
+      volumes:
+        - name: db-init-sql
+          configMap:
+            name: db-init-sql

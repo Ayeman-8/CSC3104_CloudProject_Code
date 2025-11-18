@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: game-service
+  namespace: intergenconnect
+  labels:
+    app: game-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: game-service
+  template:
+    metadata:
+      labels:
+        app: game-service
+    spec:
+      containers:
+        - name: game-service
+          image: intergenconnect/game-service:local
+          ports:
+            - containerPort: 3009
+          # Explicitly map DB and Redis secrets to environment variables used by the app
+          env:
+            - name: PORT
+              value: "3009"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: intergenconnect-env
+                  key: JWT_SECRET
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: intergenconnect-env
+                  key: DB_HOST
+            - name: DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: intergenconnect-env
+                  key: DB_PORT
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: intergenconnect-env
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: intergenconnect-env
+                  key: DB_PASSWORD
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: intergenconnect-env
+                  key: DB_NAME
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: intergenconnect-env
+                  key: REDIS_URL
+          # Build DATABASE_URL at container start if not provided directly in the Secret.
+          # This mirrors docker-compose behavior where services may rely on DATABASE_URL.
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              export DATABASE_URL=${DATABASE_URL:-postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME};
+              echo "Using DATABASE_URL=$DATABASE_URL";
+              exec node server.js
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: game-service
+  namespace: intergenconnect
+spec:
+  type: ClusterIP
+  ports:
+    - port: 3009
+      targetPort: 3009
+      protocol: TCP
+      name: http
+  selector:
+    app: game-service
